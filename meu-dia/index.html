@@ -115,7 +115,15 @@ main{padding:18px 0 calc(110px + env(safe-area-inset-bottom))}
 .chip.sel{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .chip input[type=date]{border:0;padding:0;min-height:0;width:auto;background:transparent;color:inherit;font-weight:600}
 details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.seg3{grid-template-columns:repeat(3,1fr)}
+.seg3{grid-template-columns:repeat(4,1fr)}
+.seg3 .chip{padding:0 6px;font-size:.9rem}
+.palavra{width:100%;text-align:left;border-left:5px solid var(--c4)}
+.palavra .quem{font-family:var(--f-display);font-weight:600;font-size:1.1rem}
+.palavra .texto{white-space:pre-wrap;margin-top:8px;line-height:1.6}
+.palavra .texto.curto{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.palavra .extra{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
+.palavra .extra b{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block}
+.st-aguardando{background:var(--c5-soft);color:var(--c5)} .st-cumprindo{background:var(--c3-soft);color:var(--c3)} .st-cumprida{background:var(--ok-soft);color:var(--ok)}
 .stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
 .stat{display:grid;gap:2px;text-align:left;align-content:start;padding:12px}
 .stat b{font-family:var(--f-display);font-size:1.4rem;font-weight:600;line-height:1.1}
@@ -288,7 +296,7 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 <script>
 const C = window.MEUDIA_CONFIG || {};
 const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey);
-const S = { view: 'hoje', blocos: [], eventos: [], metas: [], passos: [], inbox: [], habitos: [], checks: [], tarefas: [], rotinas: [], diaTarefas: null, livros: [], leituraDias: [], subMetas: 'habitos', filtroLivros: 'lendo', perfil: null, user: null, googleOk: null, abertas: new Set() };
+const S = { view: 'hoje', blocos: [], eventos: [], metas: [], passos: [], inbox: [], habitos: [], checks: [], tarefas: [], rotinas: [], diaTarefas: null, livros: [], leituraDias: [], palavras: [], filtroPalavras: 'todas', subMetas: 'habitos', filtroLivros: 'lendo', perfil: null, user: null, googleOk: null, abertas: new Set() };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -342,12 +350,13 @@ async function carregar() {
     sb.from('rotinas').select('*').order('ordem').order('criado_em'),
     sb.from('livros').select('*').order('criado_em', { ascending: false }),
     sb.from('leitura_dias').select('*').gte('dia', maisDias(hojeISO(), -62)),
+    sb.from('palavras').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
   ]);
   const erro = r.find(x => x.error);
   if (erro) { toast('Erro ao carregar: ' + erro.error.message); return; }
   [S.blocos, S.eventos, S.metas, S.passos, S.inbox, S.habitos, S.checks] = r.slice(0, 7).map(x => x.data || []);
   S.perfil = r[7].data;
-  S.tarefas = r[8].data || []; S.rotinas = r[9].data || []; S.livros = r[10].data || []; S.leituraDias = r[11].data || [];
+  S.tarefas = r[8].data || []; S.rotinas = r[9].data || []; S.livros = r[10].data || []; S.leituraDias = r[11].data || []; S.palavras = r[12].data || [];
   if (!S.perfil) {
     const { data } = await sb.from('perfil').insert({ user_id: S.user.id, email_resumo: S.user.email }).select().single();
     S.perfil = data;
@@ -571,9 +580,9 @@ function formRotina(r = {}) {
 
 function vMetas() {
   const sub = S.subMetas || 'habitos';
-  const op = [['habitos', 'Hábitos'], ['leitura', 'Leitura'], ['metas', 'Metas']];
+  const op = [['habitos', 'Hábitos'], ['leitura', 'Leitura'], ['metas', 'Metas'], ['palavras', 'Palavras']];
   return `<div class="seg seg3" role="tablist" aria-label="Seções" style="margin-bottom:18px">${op.map(([k, t]) => `<button class="chip ${sub === k ? 'sel' : ''}" role="tab" aria-selected="${sub === k}" data-acao="sub-metas" data-s="${k}">${t}</button>`).join('')}</div>`
-    + (sub === 'habitos' ? vHabitos() : sub === 'leitura' ? vLeitura() : vMetasLista());
+    + (sub === 'habitos' ? vHabitos() : sub === 'leitura' ? vLeitura() : sub === 'palavras' ? vPalavras() : vMetasLista());
 }
 
 // ---------- leitura ----------
@@ -671,6 +680,57 @@ function formLivro(l = {}) {
       await db(novo ? sb.from('livros').insert(row) : sb.from('livros').update(row).eq('id', l.id), 'Livro salvo');
     },
     apagar: novo ? null : () => db(sb.from('livros').delete().eq('id', l.id), 'Livro apagado'),
+  });
+}
+
+// ---------- palavras ----------
+const ST_PAL = { aguardando: 'Aguardando', cumprindo: 'Se cumprindo', cumprida: 'Cumprida' };
+function vPalavras() {
+  const f = S.filtroPalavras || 'todas';
+  const lista = S.palavras.filter(p => f === 'todas' || p.status === f);
+  const filtros = [['todas', 'Todas'], ['aguardando', 'Aguardando'], ['cumprindo', 'Se cumprindo'], ['cumprida', 'Cumpridas']];
+  const card = p => {
+    const aberta = S.abertas.has(p.id);
+    return `<div class="card palavra">
+      <div class="meta-h"><div><p class="quem">${esc(p.quem)}</p>
+        <p class="muted small">${dataBonita(p.data, { day: 'numeric', month: 'long', year: 'numeric' })}${p.local ? ' · ' + esc(p.local) : ''}${p.para ? ' · para ' + esc(p.para) : ''}</p></div>
+        <span class="tag st-${p.status}">${ST_PAL[p.status]}</span></div>
+      <p class="texto ${aberta ? '' : 'curto'}">${esc(p.texto)}</p>
+      ${aberta && (p.referencias || p.cumprimento) ? `<div class="extra">
+        ${p.referencias ? `<p><b>Referências</b>${esc(p.referencias)}</p>` : ''}
+        ${p.cumprimento ? `<p style="white-space:pre-wrap"><b>Como está se cumprindo</b>${esc(p.cumprimento)}</p>` : ''}</div>` : ''}
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn ghost" style="padding:0;min-height:36px" data-acao="abrir-meta" data-id="${p.id}" aria-expanded="${aberta}">${aberta ? 'Mostrar menos' : 'Ler tudo'}</button>
+        <button class="btn ghost" style="min-height:36px;margin-left:auto" data-acao="editar-palavra" data-id="${p.id}">Editar</button>
+      </div></div>`;
+  };
+  return `<div class="sec-h"><h2>Palavras recebidas</h2><button class="btn pri" data-acao="nova-palavra">+ Palavra</button></div>
+    ${S.palavras.length ? `<div class="habs" style="margin-bottom:12px">${filtros.map(([k, t]) => `<button class="chip ${f === k ? 'sel' : ''}" data-acao="filtro-palavras" data-f="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>` : ''}
+    ${lista.length ? `<div class="lista">${lista.map(card).join('')}</div>`
+      : `<p class="vazio">${S.palavras.length ? 'Nenhuma palavra com esse filtro.' : 'Registre aqui as palavras que vocês receberem: quem deu, quando e o que foi dito. Depois dá pra anotar como estão se cumprindo.'}</p>`}`;
+}
+function formPalavra(p = {}) {
+  const novo = !p.id;
+  abrirFolha({
+    titulo: novo ? 'Nova palavra' : 'Editar palavra',
+    campos: [
+      { nome: 'quem', rotulo: 'Quem deu a palavra', valor: p.quem, obrig: true, ph: 'Ex: Pr. João' },
+      { html: '<div class="duo">' },
+      { nome: 'data', rotulo: 'Data', tipo: 'date', valor: p.data || hojeISO(), obrig: true },
+      { nome: 'para', rotulo: 'Para quem', valor: p.para, ph: 'Ex: o casal' },
+      { html: '</div>' },
+      { nome: 'local', rotulo: 'Onde (opcional)', valor: p.local, ph: 'Ex: culto de domingo, conferência' },
+      { nome: 'texto', rotulo: 'O que foi dito', tipo: 'area', valor: p.texto },
+      { nome: 'referencias', rotulo: 'Versículos ou referências (opcional)', valor: p.referencias, ph: 'Ex: Jeremias 29:11' },
+      { nome: 'status', rotulo: 'Situação', tipo: 'select', valor: p.status || 'aguardando', opcoes: Object.entries(ST_PAL).map(([v, t]) => ({ v, t })) },
+      { nome: 'cumprimento', rotulo: 'Como está se cumprindo (opcional)', tipo: 'area', valor: p.cumprimento },
+    ],
+    salvar: async v => {
+      if (!v.texto) throw new Error('Escreva o que foi dito.');
+      const row = { quem: v.quem, data: v.data, para: v.para || null, local: v.local || null, texto: v.texto, referencias: v.referencias || null, status: v.status, cumprimento: v.cumprimento || null };
+      await db(novo ? sb.from('palavras').insert(row) : sb.from('palavras').update(row).eq('id', p.id), 'Palavra guardada');
+    },
+    apagar: novo ? null : () => db(sb.from('palavras').delete().eq('id', p.id), 'Palavra apagada'),
   });
 }
 
@@ -1085,6 +1145,9 @@ document.addEventListener('click', async e => {
       case 'sub-metas': S.subMetas = t.dataset.s; render(); break;
       case 'filtro-livros': S.filtroLivros = t.dataset.f; render(); break;
       case 'novo-livro': formLivro(); break;
+      case 'nova-palavra': formPalavra(); break;
+      case 'editar-palavra': formPalavra(S.palavras.find(x => x.id === id)); break;
+      case 'filtro-palavras': S.filtroPalavras = t.dataset.f; render(); break;
       case 'editar-livro': formLivro(S.livros.find(x => x.id === id)); break;
       case 'terminei': { const l = S.livros.find(x => x.id === id); if (confirm(`Terminou “${l.titulo}”?`)) await terminarLivro(l); break; }
       case 'dia-leitura': {
