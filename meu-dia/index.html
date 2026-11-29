@@ -226,7 +226,8 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 
 /* Animações (sutis: só transform/opacity, nada acima de 300ms) */
 @keyframes entra{from{opacity:0;transform:translateY(var(--dy,6px))}}
-@keyframes sai{to{opacity:0;transform:translateY(24px)}}
+@keyframes sobe{from{transform:translateY(24px)}}
+@keyframes desce{to{transform:translateY(24px)}}
 @keyframes fade{from{opacity:0}}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes pop{from{transform:scale(.9)}}
@@ -234,16 +235,17 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 @keyframes toastOut{to{opacity:0;transform:translate(-50%,0)}}
 #main.troca{animation:entra 200ms cubic-bezier(.2,.7,.3,1)}
 .scrim:not([hidden]){animation:fade 200ms ease-out}
-.scrim:not([hidden]) .sheet{--dy:24px;animation:entra 240ms cubic-bezier(.2,.8,.2,1)}
+.scrim:not([hidden]) .sheet{animation:sobe 240ms cubic-bezier(.2,.8,.2,1)}
 .scrim.saindo{animation:fadeOut 180ms ease-in forwards}
-.scrim.saindo .sheet{animation:sai 180ms ease-in forwards}
+.scrim.saindo .sheet{animation:desce 180ms ease-in forwards}
 .pop{animation:pop 160ms cubic-bezier(.3,1.4,.5,1)}
 .novo{--dy:4px;animation:entra 220ms ease-out}
 .prog i,.barra i{transform-origin:left center}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:120ms !important;transition:none !important}
   @keyframes entra{from{opacity:0}}
-  @keyframes sai{to{opacity:0}}
+  @keyframes sobe{from{transform:none}}
+  @keyframes desce{to{transform:none}}
   @keyframes pop{from{opacity:.6}}
   @keyframes toastIn{from{opacity:0}}
 }
@@ -573,8 +575,10 @@ function blocoTarefasHoje() {
 }
 function vTarefas() {
   const hoje = hojeISO(), amanha = maisDias(hoje, 1), dia = S.diaTarefas || hoje, ehHoje = dia === hoje;
-  const lista = tarefasDoDia(dia), abertas = lista.filter(t => !t.feito), feitas = lista.filter(t => t.feito);
+  const lista = tarefasDoDia(dia), abertas = lista.filter(t => !t.feito);
   const atr = ehHoje ? atrasadas() : [];
+  const resolvidasHoje = ehHoje ? S.tarefas.filter(t => t.feito && t.dia < hoje && t.feito_em && isoDe(new Date(t.feito_em)) === hoje) : [];
+  const feitas = [...lista.filter(t => t.feito), ...resolvidasHoje];
   const nomeDia = ehHoje ? 'Hoje' : dia === amanha ? 'Amanhã' : dataBonita(dia, { weekday: 'long', day: 'numeric', month: 'short' });
   return `<div class="sec-h"><h2>Tarefas</h2></div>
   <div class="seg" role="group" aria-label="Escolher o dia">
@@ -583,7 +587,7 @@ function vTarefas() {
     <label class="chip ${!ehHoje && dia !== amanha ? 'sel' : ''}">📅 <input type="date" data-acao="dia-tarefas-data" value="${dia}" aria-label="Outro dia"></label>
   </div>
   ${atr.length ? `<p class="pend-tit" style="margin-top:18px">Ficou de antes</p><ul class="passos card" style="padding:4px 12px">${atr.map(t => itemTarefa(t, rotAtraso(t.dia))).join('')}</ul>` : ''}
-  <h3 class="dia-h">${nomeDia}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${feitas.length} de ${lista.length} feitas</span>` : ''}</h3>
+  <h3 class="dia-h">${nomeDia}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${lista.filter(t => t.feito).length} de ${lista.length} feitas</span>` : ''}</h3>
   ${abertas.length ? `<ul class="passos card" style="padding:4px 12px">${abertas.map(t => itemTarefa(t)).join('')}</ul>`
     : `<p class="vazio">${lista.length ? 'Tudo feito! 🎉' : 'Lista vazia. Escreva abaixo ou toque numa rotina.'}</p>`}
   ${S.rotinas.length ? `<div class="habs" style="margin-top:12px">${S.rotinas.map(r => `<button class="chip" data-acao="usar-rotina" data-id="${r.id}">+ ${esc(r.nome)}</button>`).join('')}</div>` : ''}
@@ -1180,7 +1184,9 @@ document.addEventListener('click', async e => {
       case 'check': await toggleCheck(id); break;
       case 'tarefa': {
         const tf = S.tarefas.find(x => x.id === id); if (!tf) break;
-        tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null; if (tf.feito) S.pulso = id; render();
+        tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null;
+        if (tf.feito && !semMovimento()) { t.classList.add('on', 'pop'); t.textContent = '✓'; t.closest('li')?.classList.add('feito'); await new Promise(r => setTimeout(r, 260)); }
+        render();
         await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), tf.feito ? 'Feito! ✓' : null);
         break;
       }
@@ -1284,6 +1290,7 @@ $('#fab').onclick = formCaixaRapida;
 let tt;
 function toast(msg) {
   const el = $('#toast'); clearTimeout(tt); el.classList.remove('saindo');
+  if (!el.hidden) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   el.textContent = msg; el.hidden = false;
   tt = setTimeout(() => { el.classList.add('saindo'); tt = setTimeout(() => { el.hidden = true; el.classList.remove('saindo'); }, 160); }, 2600);
 }
