@@ -115,7 +115,15 @@ main{padding:18px 0 calc(110px + env(safe-area-inset-bottom))}
 .chip.sel{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .chip input[type=date]{border:0;padding:0;min-height:0;width:auto;background:transparent;color:inherit;font-weight:600}
 details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.seg3{grid-template-columns:repeat(3,1fr)}
+.seg3{grid-template-columns:repeat(4,1fr)}
+.seg3 .chip{padding:0 6px;font-size:.9rem}
+.palavra{width:100%;text-align:left;border-left:5px solid var(--c4)}
+.palavra .quem{font-family:var(--f-display);font-weight:600;font-size:1.1rem}
+.palavra .texto{white-space:pre-wrap;margin-top:8px;line-height:1.6}
+.palavra .texto.curto{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.palavra .extra{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
+.palavra .extra b{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block}
+.st-aguardando{background:var(--c5-soft);color:var(--c5)} .st-cumprindo{background:var(--c3-soft);color:var(--c3)} .st-cumprida{background:var(--ok-soft);color:var(--ok)}
 .stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
 .stat{display:grid;gap:2px;text-align:left;align-content:start;padding:12px}
 .stat b{font-family:var(--f-display);font-size:1.4rem;font-weight:600;line-height:1.1}
@@ -212,7 +220,35 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 .check-linha{display:flex;align-items:center;gap:10px;min-height:44px}
 .check-linha input{width:22px;height:22px;min-height:0}
 
+.toast:not([hidden]){animation:toastIn 180ms ease-out}
+.toast.saindo{animation:toastOut 160ms ease-in forwards}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:calc(100% - 32px);text-align:center}
+
+/* Animações (sutis: só transform/opacity, nada acima de 300ms) */
+@keyframes entra{from{opacity:0;transform:translateY(var(--dy,6px))}}
+@keyframes sobe{from{transform:translateY(24px)}}
+@keyframes desce{to{transform:translateY(24px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes pop{from{transform:scale(.9)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,6px)}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,0)}}
+#main.troca{animation:entra 200ms cubic-bezier(.2,.7,.3,1)}
+.scrim:not([hidden]){animation:fade 200ms ease-out}
+.scrim:not([hidden]) .sheet{animation:sobe 240ms cubic-bezier(.2,.8,.2,1)}
+.scrim.saindo{animation:fadeOut 180ms ease-in forwards}
+.scrim.saindo .sheet{animation:desce 180ms ease-in forwards}
+.pop{animation:pop 160ms cubic-bezier(.3,1.4,.5,1)}
+.novo{--dy:4px;animation:entra 220ms ease-out}
+.prog i,.barra i{transform-origin:left center}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:120ms !important;transition:none !important}
+  @keyframes entra{from{opacity:0}}
+  @keyframes sobe{from{transform:none}}
+  @keyframes desce{to{transform:none}}
+  @keyframes pop{from{opacity:.6}}
+  @keyframes toastIn{from{opacity:0}}
+}
 
 /* Login */
 .login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--hero)}
@@ -231,6 +267,18 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
     <div class="campo"><label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required></div>
     <p id="l-erro" class="small" style="color:var(--bad);margin-bottom:10px" hidden></p>
     <button class="btn pri" style="width:100%">Entrar</button>
+    <button type="button" class="btn ghost" style="width:100%;margin-top:8px" id="b-criar">Recebi um convite: criar conta</button>
+  </form>
+  <form class="card" id="form-cadastro" hidden>
+    <h1>Criar conta</h1>
+    <p class="muted" style="margin-bottom:16px">Use o código de convite que te passaram.</p>
+    <div class="campo"><label for="c-nome">Seu nome</label><input id="c-nome" autocomplete="given-name" required></div>
+    <div class="campo"><label for="c-email">E-mail</label><input id="c-email" type="email" autocomplete="username" required></div>
+    <div class="campo"><label for="c-senha">Crie uma senha</label><input id="c-senha" type="password" autocomplete="new-password" minlength="8" required><span class="dica muted small">Pelo menos 8 caracteres.</span></div>
+    <div class="campo"><label for="c-codigo">Código de convite</label><input id="c-codigo" autocapitalize="off" autocomplete="off" required></div>
+    <p id="c-erro" class="small" style="color:var(--bad);margin-bottom:10px" hidden></p>
+    <button class="btn pri" style="width:100%">Criar conta</button>
+    <button type="button" class="btn ghost" style="width:100%;margin-top:8px" id="b-voltar">Já tenho conta: entrar</button>
   </form>
 </div>
 
@@ -276,7 +324,7 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 <script>
 const C = window.MEUDIA_CONFIG || {};
 const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey);
-const S = { view: 'hoje', blocos: [], eventos: [], metas: [], passos: [], inbox: [], habitos: [], checks: [], tarefas: [], rotinas: [], diaTarefas: null, livros: [], leituraDias: [], subMetas: 'habitos', filtroLivros: 'lendo', perfil: null, user: null, googleOk: null, abertas: new Set() };
+const S = { view: 'hoje', blocos: [], eventos: [], metas: [], passos: [], inbox: [], habitos: [], checks: [], tarefas: [], rotinas: [], diaTarefas: null, livros: [], leituraDias: [], palavras: [], filtroPalavras: 'todas', subMetas: 'habitos', filtroLivros: 'lendo', perfil: null, user: null, googleOk: null, abertas: new Set() };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -330,12 +378,13 @@ async function carregar() {
     sb.from('rotinas').select('*').order('ordem').order('criado_em'),
     sb.from('livros').select('*').order('criado_em', { ascending: false }),
     sb.from('leitura_dias').select('*').gte('dia', maisDias(hojeISO(), -62)),
+    sb.from('palavras').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
   ]);
   const erro = r.find(x => x.error);
   if (erro) { toast('Erro ao carregar: ' + erro.error.message); return; }
   [S.blocos, S.eventos, S.metas, S.passos, S.inbox, S.habitos, S.checks] = r.slice(0, 7).map(x => x.data || []);
   S.perfil = r[7].data;
-  S.tarefas = r[8].data || []; S.rotinas = r[9].data || []; S.livros = r[10].data || []; S.leituraDias = r[11].data || [];
+  S.tarefas = r[8].data || []; S.rotinas = r[9].data || []; S.livros = r[10].data || []; S.leituraDias = r[11].data || []; S.palavras = r[12].data || [];
   if (!S.perfil) {
     const { data } = await sb.from('perfil').insert({ user_id: S.user.id, email_resumo: S.user.email }).select().single();
     S.perfil = data;
@@ -359,13 +408,34 @@ async function funcao(acao, extra = {}) {
 }
 
 // ---------- render ----------
+const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const idsNaTela = () => new Set([...document.querySelectorAll('#main [data-id]')].map(e => e.dataset.id));
+function marcarNovos(antes) {
+  document.querySelectorAll('#main [data-id]').forEach(e => { if (!antes.has(e.dataset.id)) e.closest('li,.card,.chip')?.classList.add('novo'); });
+}
+
 function render() {
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', t.dataset.v === (S.view === 'habitos' ? 'metas' : S.view) ? 'page' : 'false'));
+  const temMakes = S.eventos.some(e => RE_MAKE.test(e.titulo));
+  $('.tab[data-v=makes]').hidden = !temMakes;
+  $('nav.tabs .wrap').style.gridTemplateColumns = `repeat(${temMakes ? 6 : 5},1fr)`;
   const n = S.inbox.length, bd = $('#badge-caixa');
   bd.hidden = !n; bd.textContent = n;
   renderHero();
   const v = { hoje: vHoje, agenda: vAgenda, makes: vMakes, tarefas: vTarefas, metas: vMetas, habitos: () => { S.subMetas = 'habitos'; return vMetas(); }, caixa: vCaixa, config: vConfig }[S.view];
-  $('#main').innerHTML = v();
+  const main = $('#main');
+  const larguras = new Map([...main.querySelectorAll('.prog i[data-k]')].map(i => [i.dataset.k, i.offsetWidth]));
+  main.innerHTML = v();
+  const chave = `${S.view}|${S.subMetas}|${S.diaTarefas}`;
+  if (S.ultimaChave && S.ultimaChave !== chave) { main.classList.remove('troca'); void main.offsetWidth; main.classList.add('troca'); }
+  S.ultimaChave = chave;
+  if (S.pulso) { main.querySelectorAll(`[data-id="${CSS.escape(S.pulso)}"]`).forEach(el => { if (/^(BUTTON)$/.test(el.tagName) && (el.classList.contains('chk') || el.classList.contains('chip'))) el.classList.add('pop'); }); S.pulso = null; }
+  if (!semMovimento()) main.querySelectorAll('.prog i[data-k]').forEach(i => {
+    const antes = larguras.get(i.dataset.k), agora = i.offsetWidth;
+    if (antes == null || !agora || Math.abs(antes - agora) < 2) return;
+    i.style.transition = 'none'; i.style.transform = `scaleX(${antes / agora})`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { i.style.transition = 'transform 260ms cubic-bezier(.2,.7,.3,1)'; i.style.transform = ''; }));
+  });
 }
 
 function renderHero() {
@@ -505,8 +575,10 @@ function blocoTarefasHoje() {
 }
 function vTarefas() {
   const hoje = hojeISO(), amanha = maisDias(hoje, 1), dia = S.diaTarefas || hoje, ehHoje = dia === hoje;
-  const lista = tarefasDoDia(dia), abertas = lista.filter(t => !t.feito), feitas = lista.filter(t => t.feito);
+  const lista = tarefasDoDia(dia), abertas = lista.filter(t => !t.feito);
   const atr = ehHoje ? atrasadas() : [];
+  const resolvidasHoje = ehHoje ? S.tarefas.filter(t => t.feito && t.dia < hoje && t.feito_em && isoDe(new Date(t.feito_em)) === hoje) : [];
+  const feitas = [...lista.filter(t => t.feito), ...resolvidasHoje];
   const nomeDia = ehHoje ? 'Hoje' : dia === amanha ? 'Amanhã' : dataBonita(dia, { weekday: 'long', day: 'numeric', month: 'short' });
   return `<div class="sec-h"><h2>Tarefas</h2></div>
   <div class="seg" role="group" aria-label="Escolher o dia">
@@ -515,7 +587,7 @@ function vTarefas() {
     <label class="chip ${!ehHoje && dia !== amanha ? 'sel' : ''}">📅 <input type="date" data-acao="dia-tarefas-data" value="${dia}" aria-label="Outro dia"></label>
   </div>
   ${atr.length ? `<p class="pend-tit" style="margin-top:18px">Ficou de antes</p><ul class="passos card" style="padding:4px 12px">${atr.map(t => itemTarefa(t, rotAtraso(t.dia))).join('')}</ul>` : ''}
-  <h3 class="dia-h">${nomeDia}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${feitas.length} de ${lista.length} feitas</span>` : ''}</h3>
+  <h3 class="dia-h">${nomeDia}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${lista.filter(t => t.feito).length} de ${lista.length} feitas</span>` : ''}</h3>
   ${abertas.length ? `<ul class="passos card" style="padding:4px 12px">${abertas.map(t => itemTarefa(t)).join('')}</ul>`
     : `<p class="vazio">${lista.length ? 'Tudo feito! 🎉' : 'Lista vazia. Escreva abaixo ou toque numa rotina.'}</p>`}
   ${S.rotinas.length ? `<div class="habs" style="margin-top:12px">${S.rotinas.map(r => `<button class="chip" data-acao="usar-rotina" data-id="${r.id}">+ ${esc(r.nome)}</button>`).join('')}</div>` : ''}
@@ -534,8 +606,9 @@ async function addTarefas(dia, textos, msg) {
   const base = Math.max(-1, ...S.tarefas.filter(t => t.dia === dia).map(t => t.ordem)) + 1;
   const rows = textos.map((texto, i) => ({ texto, dia, ordem: base + i }));
   if (!rows.length) return;
+  const antes = idsNaTela();
   await db(sb.from('tarefas').insert(rows), msg || (rows.length > 1 ? `${rows.length} itens adicionados` : 'Adicionado'));
-  await carregar();
+  await carregar(); marcarNovos(antes);
 }
 function formRotina(r = {}) {
   const novo = !r.id;
@@ -556,9 +629,9 @@ function formRotina(r = {}) {
 
 function vMetas() {
   const sub = S.subMetas || 'habitos';
-  const op = [['habitos', 'Hábitos'], ['leitura', 'Leitura'], ['metas', 'Metas']];
+  const op = [['habitos', 'Hábitos'], ['leitura', 'Leitura'], ['metas', 'Metas'], ['palavras', 'Palavras']];
   return `<div class="seg seg3" role="tablist" aria-label="Seções" style="margin-bottom:18px">${op.map(([k, t]) => `<button class="chip ${sub === k ? 'sel' : ''}" role="tab" aria-selected="${sub === k}" data-acao="sub-metas" data-s="${k}">${t}</button>`).join('')}</div>`
-    + (sub === 'habitos' ? vHabitos() : sub === 'leitura' ? vLeitura() : vMetasLista());
+    + (sub === 'habitos' ? vHabitos() : sub === 'leitura' ? vLeitura() : sub === 'palavras' ? vPalavras() : vMetasLista());
 }
 
 // ---------- leitura ----------
@@ -581,7 +654,7 @@ function vLeitura() {
       <p class="rot-mini">Lendo agora</p>
       <h3 class="livro-tit clic" data-acao="editar-livro" data-id="${l.id}">${esc(l.titulo)}</h3>
       ${l.autor ? `<p class="muted small">${esc(l.autor)}</p>` : ''}
-      ${l.paginas ? `<div class="prog" role="progressbar" aria-valuenow="${pct(l)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do livro"><i style="width:${pct(l)}%"></i></div>
+      ${l.paginas ? `<div class="prog" role="progressbar" aria-valuenow="${pct(l)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do livro"><i data-k="l-${l.id}" style="width:${pct(l)}%"></i></div>
         <p class="small"><b>Página ${l.pagina_atual || 0} de ${l.paginas}</b> · ${pct(l)}%</p>
         <p class="muted small">Faltam ${falta} páginas${dias ? ` · no seu ritmo (~${rit} pág/dia), termina em ${dias === 1 ? '1 dia' : dias + ' dias'}` : ''}</p>`
       : `<button class="btn ghost" style="padding:0" data-acao="editar-livro" data-id="${l.id}">Quantas páginas tem? Toque pra colocar</button>`}
@@ -608,7 +681,7 @@ function vLeitura() {
   const lista = S.livros.filter(l => f === 'todos' || (f === 'fav' ? l.favorito : l.status === f));
   const tag = { lendo: 'lendo', quero: 'quero ler', lido: 'lido' };
   return `<div class="stats">
-      <button class="card stat destaque clic" data-acao="meta-livros"><b>${lidosAno} de ${meta}</b><span>lidos em ${ano}</span><span class="prog"><i style="width:${Math.min(100, Math.round(100 * lidosAno / meta))}%"></i></span></button>
+      <button class="card stat destaque clic" data-acao="meta-livros"><b>${lidosAno} de ${meta}</b><span>lidos em ${ano}</span><span class="prog"><i data-k="ano" style="width:${Math.min(100, Math.round(100 * lidosAno / meta))}%"></i></span></button>
       <div class="card stat"><b>${lendo.length}</b><span>lendo agora</span></div>
       <div class="card stat"><b>${quero.length}</b><span>quero ler</span></div>
     </div>
@@ -659,6 +732,57 @@ function formLivro(l = {}) {
   });
 }
 
+// ---------- palavras ----------
+const ST_PAL = { aguardando: 'Aguardando', cumprindo: 'Se cumprindo', cumprida: 'Cumprida' };
+function vPalavras() {
+  const f = S.filtroPalavras || 'todas';
+  const lista = S.palavras.filter(p => f === 'todas' || p.status === f);
+  const filtros = [['todas', 'Todas'], ['aguardando', 'Aguardando'], ['cumprindo', 'Se cumprindo'], ['cumprida', 'Cumpridas']];
+  const card = p => {
+    const aberta = S.abertas.has(p.id);
+    return `<div class="card palavra">
+      <div class="meta-h"><div><p class="quem">${esc(p.quem)}</p>
+        <p class="muted small">${dataBonita(p.data, { day: 'numeric', month: 'long', year: 'numeric' })}${p.local ? ' · ' + esc(p.local) : ''}${p.para ? ' · para ' + esc(p.para) : ''}</p></div>
+        <span class="tag st-${p.status}">${ST_PAL[p.status]}</span></div>
+      <p class="texto ${aberta ? '' : 'curto'}">${esc(p.texto)}</p>
+      ${aberta && (p.referencias || p.cumprimento) ? `<div class="extra">
+        ${p.referencias ? `<p><b>Referências</b>${esc(p.referencias)}</p>` : ''}
+        ${p.cumprimento ? `<p style="white-space:pre-wrap"><b>Como está se cumprindo</b>${esc(p.cumprimento)}</p>` : ''}</div>` : ''}
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn ghost" style="padding:0;min-height:36px" data-acao="abrir-meta" data-id="${p.id}" aria-expanded="${aberta}">${aberta ? 'Mostrar menos' : 'Ler tudo'}</button>
+        <button class="btn ghost" style="min-height:36px;margin-left:auto" data-acao="editar-palavra" data-id="${p.id}">Editar</button>
+      </div></div>`;
+  };
+  return `<div class="sec-h"><h2>Palavras recebidas</h2><button class="btn pri" data-acao="nova-palavra">+ Palavra</button></div>
+    ${S.palavras.length ? `<div class="habs" style="margin-bottom:12px">${filtros.map(([k, t]) => `<button class="chip ${f === k ? 'sel' : ''}" data-acao="filtro-palavras" data-f="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>` : ''}
+    ${lista.length ? `<div class="lista">${lista.map(card).join('')}</div>`
+      : `<p class="vazio">${S.palavras.length ? 'Nenhuma palavra com esse filtro.' : 'Registre aqui as palavras que vocês receberem: quem deu, quando e o que foi dito. Depois dá pra anotar como estão se cumprindo.'}</p>`}`;
+}
+function formPalavra(p = {}) {
+  const novo = !p.id;
+  abrirFolha({
+    titulo: novo ? 'Nova palavra' : 'Editar palavra',
+    campos: [
+      { nome: 'quem', rotulo: 'Quem deu a palavra', valor: p.quem, obrig: true, ph: 'Ex: Pr. João' },
+      { html: '<div class="duo">' },
+      { nome: 'data', rotulo: 'Data', tipo: 'date', valor: p.data || hojeISO(), obrig: true },
+      { nome: 'para', rotulo: 'Para quem', valor: p.para, ph: 'Ex: o casal' },
+      { html: '</div>' },
+      { nome: 'local', rotulo: 'Onde (opcional)', valor: p.local, ph: 'Ex: culto de domingo, conferência' },
+      { nome: 'texto', rotulo: 'O que foi dito', tipo: 'area', valor: p.texto },
+      { nome: 'referencias', rotulo: 'Versículos ou referências (opcional)', valor: p.referencias, ph: 'Ex: Jeremias 29:11' },
+      { nome: 'status', rotulo: 'Situação', tipo: 'select', valor: p.status || 'aguardando', opcoes: Object.entries(ST_PAL).map(([v, t]) => ({ v, t })) },
+      { nome: 'cumprimento', rotulo: 'Como está se cumprindo (opcional)', tipo: 'area', valor: p.cumprimento },
+    ],
+    salvar: async v => {
+      if (!v.texto) throw new Error('Escreva o que foi dito.');
+      const row = { quem: v.quem, data: v.data, para: v.para || null, local: v.local || null, texto: v.texto, referencias: v.referencias || null, status: v.status, cumprimento: v.cumprimento || null };
+      await db(novo ? sb.from('palavras').insert(row) : sb.from('palavras').update(row).eq('id', p.id), 'Palavra guardada');
+    },
+    apagar: novo ? null : () => db(sb.from('palavras').delete().eq('id', p.id), 'Palavra apagada'),
+  });
+}
+
 function vMetasLista() {
   const ativas = S.metas.filter(m => !m.concluida), feitas = S.metas.filter(m => m.concluida);
   const card = m => {
@@ -669,7 +793,7 @@ function vMetasLista() {
     return `<div class="card">
       <div class="meta-h"><div><h3 style="font-size:1.05rem">${esc(m.titulo)}</h3>${m.porque ? `<p class="muted small">Por quê: ${esc(m.porque)}</p>` : ''}</div>
       <button class="btn ghost" style="min-height:36px;padding:0 8px" data-acao="editar-meta" data-id="${m.id}">Editar</button></div>
-      <div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da meta"><i style="width:${pct}%"></i></div>
+      <div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da meta"><i data-k="m-${m.id}" style="width:${pct}%"></i></div>
       <p class="muted small">${f} de ${ps.length} passos${prazo}</p>
       <button class="btn ghost" style="padding:0;min-height:36px" data-acao="abrir-meta" data-id="${m.id}" aria-expanded="${aberta}">${aberta ? 'Esconder passos' : 'Ver passos'}</button>
       ${aberta ? `<ul class="passos">${ps.map(p => `<li class="${p.feito ? 'feito' : ''}">
@@ -785,6 +909,7 @@ function abrirFolha({ titulo, campos, salvar, apagar, textoSalvar = 'Salvar' }) 
     if (c.tipo === 'area') return `<div class="campo" data-campo="${c.nome}"><label for="${id}">${c.rotulo}</label><textarea id="${id}" name="${c.nome}">${esc(v)}</textarea></div>`;
     return `<div class="campo" data-campo="${c.nome}"><label for="${id}">${c.rotulo}</label><input id="${id}" name="${c.nome}" type="${c.tipo || 'text'}" value="${esc(v)}" ${c.obrig ? 'required' : ''} ${c.ph ? `placeholder="${esc(c.ph)}"` : ''}>${c.dica ? `<span class="dica">${c.dica}</span>` : ''}</div>`;
   };
+  clearTimeout(fechando); el.classList.remove('saindo');
   el.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t">${titulo}</h2>
     ${campos.map(c => c.html || campo(c)).join('')}
     <div class="sheet-acoes">${apagar ? '<button type="button" class="btn bad" data-x="apagar">Apagar</button>' : ''}
@@ -802,7 +927,8 @@ function abrirFolha({ titulo, campos, salvar, apagar, textoSalvar = 'Salvar' }) 
       else v[c.nome] = (fd.get(c.nome) ?? '').toString().trim();
     });
     const b = form.querySelector('.btn.pri'); b.disabled = true;
-    try { await salvar(v); fecharFolha(); await carregar(); } catch (e) { if (e?.message) toast(e.message); } finally { b.disabled = false; }
+    const antes = idsNaTela();
+    try { await salvar(v); fecharFolha(); await carregar(); marcarNovos(antes); } catch (e) { if (e?.message) toast(e.message); } finally { b.disabled = false; }
   };
   const condicionais = () => campos.filter(c => c.se).forEach(c => {
     const alvo = form.querySelector(`[data-campo="${c.nome}"]`), ctl = form.elements[c.se[0]];
@@ -813,7 +939,13 @@ function abrirFolha({ titulo, campos, salvar, apagar, textoSalvar = 'Salvar' }) 
   const ap = form.querySelector('[data-x=apagar]');
   if (ap) ap.onclick = async () => { if (!confirm('Apagar mesmo?')) return; try { await apagar(); fecharFolha(); await carregar(); } catch (e) { toast(e.message); } };
 }
-function fecharFolha() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+let fechando;
+function fecharFolha() {
+  const el = $('#sheet');
+  if (el.hidden || el.classList.contains('saindo')) return;
+  el.classList.add('saindo');
+  fechando = setTimeout(() => { el.hidden = true; el.innerHTML = ''; el.classList.remove('saindo'); }, semMovimento() ? 120 : 180);
+}
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') fecharFolha(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) fecharFolha(); });
 
@@ -960,11 +1092,11 @@ function formCaixaRapida() {
 async function toggleCheck(id) {
   const iso = hojeISO(), ja = S.checks.find(c => c.habito_id === id && c.dia === iso);
   if (ja) { S.checks = S.checks.filter(c => c !== ja); render(); await db(sb.from('habito_checks').delete().eq('habito_id', id).eq('dia', iso)); }
-  else { S.checks.push({ habito_id: id, dia: iso }); render(); await db(sb.from('habito_checks').insert({ habito_id: id, dia: iso })); toast('Feito! ✓'); }
+  else { S.checks.push({ habito_id: id, dia: iso }); S.pulso = id; render(); await db(sb.from('habito_checks').insert({ habito_id: id, dia: iso })); toast('Feito! ✓'); }
 }
 async function togglePasso(id) {
   const p = S.passos.find(x => x.id === id); if (!p) return;
-  p.feito = !p.feito; render();
+  p.feito = !p.feito; if (p.feito) S.pulso = id; render();
   await db(sb.from('passos').update({ feito: p.feito, feito_em: p.feito ? new Date().toISOString() : null }).eq('id', id));
   if (p.feito) {
     const resto = S.passos.filter(x => x.meta_id === p.meta_id && !x.feito).length;
@@ -1052,7 +1184,9 @@ document.addEventListener('click', async e => {
       case 'check': await toggleCheck(id); break;
       case 'tarefa': {
         const tf = S.tarefas.find(x => x.id === id); if (!tf) break;
-        tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null; render();
+        tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null;
+        if (tf.feito && !semMovimento()) { t.classList.add('on', 'pop'); t.textContent = '✓'; t.closest('li')?.classList.add('feito'); await new Promise(r => setTimeout(r, 260)); }
+        render();
         await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), tf.feito ? 'Feito! ✓' : null);
         break;
       }
@@ -1070,6 +1204,9 @@ document.addEventListener('click', async e => {
       case 'sub-metas': S.subMetas = t.dataset.s; render(); break;
       case 'filtro-livros': S.filtroLivros = t.dataset.f; render(); break;
       case 'novo-livro': formLivro(); break;
+      case 'nova-palavra': formPalavra(); break;
+      case 'editar-palavra': formPalavra(S.palavras.find(x => x.id === id)); break;
+      case 'filtro-palavras': S.filtroPalavras = t.dataset.f; render(); break;
       case 'editar-livro': formLivro(S.livros.find(x => x.id === id)); break;
       case 'terminei': { const l = S.livros.find(x => x.id === id); if (confirm(`Terminou “${l.titulo}”?`)) await terminarLivro(l); break; }
       case 'dia-leitura': {
@@ -1120,7 +1257,7 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', async e => {
   const f = e.target.closest('[data-form]'); if (!f) return;
   e.preventDefault();
-  const tipo = f.dataset.form, val = f.t?.value.trim();
+  const tipo = f.dataset.form, val = f.t?.value.trim(), antes = idsNaTela();
   try {
     if (tipo === 'pagina' && val !== '') {
       const l = S.livros.find(x => x.id === f.dataset.id), nova = Math.max(0, Number(val));
@@ -1143,6 +1280,7 @@ document.addEventListener('submit', async e => {
       await db(sb.from('perfil').update({ nome: fd.get('nome') || null, email_resumo: fd.get('email_resumo') || null, hora_resumo: fd.get('hora_resumo') || '07:30', antecedencia_min: Number(fd.get('antecedencia_min')) }).eq('user_id', S.user.id), 'Ajustes salvos');
       await carregar();
     }
+    marcarNovos(antes);
   } catch (_) {}
 });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { S.view = t.dataset.v; render(); scrollTo(0, 0); });
@@ -1150,7 +1288,12 @@ $('#b-config').onclick = () => { S.view = 'config'; render(); scrollTo(0, 0); st
 $('#fab').onclick = formCaixaRapida;
 
 let tt;
-function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 2600); }
+function toast(msg) {
+  const el = $('#toast'); clearTimeout(tt); el.classList.remove('saindo');
+  if (!el.hidden) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+  el.textContent = msg; el.hidden = false;
+  tt = setTimeout(() => { el.classList.add('saindo'); tt = setTimeout(() => { el.hidden = true; el.classList.remove('saindo'); }, 160); }, 2600);
+}
 function aplicarTema() { let v = ''; try { v = localStorage.getItem('tema') || ''; } catch (_) {} v ? document.documentElement.dataset.theme = v : delete document.documentElement.dataset.theme; const s = document.querySelector('[data-acao=tema]'); if (s) s.value = v; }
 
 // ---------- início ----------
@@ -1175,6 +1318,21 @@ $('#form-login').onsubmit = async e => {
   const { error } = await sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-senha').value });
   if (error) { const p = $('#l-erro'); p.textContent = 'E-mail ou senha errados.'; p.hidden = false; return; }
   location.reload();
+};
+$('#b-criar').onclick = () => { $('#form-login').hidden = true; $('#form-cadastro').hidden = false; $('#c-nome').focus(); };
+$('#b-voltar').onclick = () => { $('#form-cadastro').hidden = true; $('#form-login').hidden = false; };
+$('#form-cadastro').onsubmit = async e => {
+  e.preventDefault();
+  const erro = msg => { const p = $('#c-erro'); p.textContent = msg; p.hidden = false; };
+  const b = e.target.querySelector('.btn.pri'); b.disabled = true; b.textContent = 'Criando…';
+  const dados = { nome: $('#c-nome').value.trim(), email: $('#c-email').value.trim(), senha: $('#c-senha').value, codigo: $('#c-codigo').value.trim() };
+  try {
+    const { data, error } = await sb.functions.invoke('meu-dia', { body: { acao: 'cadastrar', ...dados } });
+    if (error) { let m = 'Não consegui criar a conta.'; try { m = (await error.context.json()).erro || m; } catch (_) {} throw new Error(m); }
+    const r = await sb.auth.signInWithPassword({ email: dados.email, password: dados.senha });
+    if (r.error) throw new Error('Conta criada, mas não consegui entrar. Tente pela tela de login.');
+    location.reload();
+  } catch (err) { erro(err.message); b.disabled = false; b.textContent = 'Criar conta'; }
 };
 iniciar();
 </script>
