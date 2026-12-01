@@ -19,7 +19,7 @@ Tabelas:
 - `metas`: titulo, porque, prazo, concluida, ordem.
 - `passos`: passos de cada meta. meta_id, titulo, feito, feito_em, ordem.
 - `inbox`: caixa de entrada. texto, criado_em.
-- `tarefas`: checklist do dia. texto, dia (date), feito, feito_em, ordem. O que não foi feito continua aparecendo nos dias seguintes até ser marcado. Para "monta minha lista de amanhã", insira uma linha por item com dia = amanhã, na ordem.
+- `tarefas`: texto, periodo ('dia','semana','mes'), dia (date), feito, feito_em, ordem. periodo 'dia' = tarefa daquele dia (se não fizer, aparece como atrasada). 'semana'/'mes' = listas da semana/do mês, sem dia certo e sem atraso. "Pra essa semana" → periodo 'semana'; "pra hoje" → periodo 'dia' com dia = hoje. O que não foi feito continua aparecendo nos dias seguintes até ser marcado. Para "monta minha lista de amanhã", insira uma linha por item com dia = amanhã, na ordem.
 - `livros`: titulo, autor, paginas, pagina_atual, status ('lendo','quero','lido'), favorito, nota (1-5), iniciado_em, terminado_em. `leitura_dias`: dia, paginas (dias em que leu e quantas páginas avançou). `perfil.meta_livros`: meta de livros no ano.
 - `palavras`: palavras proféticas recebidas. quem, data, para, local, texto, referencias, status ('aguardando','cumprindo','cumprida'), cumprimento. Trate com respeito; nunca mude o texto de uma palavra sem eu pedir.
 - `rotinas`: listas prontas. nome, itens (text[]), ex.: Manhã = acordar, lavar rosto, lente de contato...
@@ -32,7 +32,7 @@ Exemplos:
 - Próximos passos: `select m.titulo as meta, p.titulo as passo from passos p join metas m on m.id = p.meta_id where not p.feito and not m.concluida and m.user_id = eu() order by m.ordem, p.ordem;`
 - Novo compromisso: `insert into eventos (titulo, inicio, fim, local) values ('Dentista', '2026-11-20 14:00-03', '2026-11-20 15:00-03', 'Rua X');`
 - Jogar na caixa: `insert into inbox (texto) values ('ligar pro plano de saúde');`
-- Tarefas de hoje (inclui as atrasadas): `select texto, dia from tarefas where user_id = eu() and not feito and dia <= (now() at time zone 'America/Sao_Paulo')::date order by dia, ordem;`
+- Tarefas de hoje (inclui as atrasadas): `select texto, dia from tarefas where user_id = eu() and periodo = 'dia' and not feito and dia <= (now() at time zone 'America/Sao_Paulo')::date order by dia, ordem;`
 
 ## Como agir
 - **Respostas curtas.** No máximo 5 linhas ou 5 itens, a não ser que eu peça mais. Use listas, não parágrafos.

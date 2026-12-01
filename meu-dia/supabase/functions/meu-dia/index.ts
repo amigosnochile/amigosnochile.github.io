@@ -203,7 +203,7 @@ async function diaDe(p: Perfil, iso: string, dow: number) {
       admin.from("passos").select("*").eq("user_id", p.user_id).eq("feito", false).order("ordem"),
       admin.from("inbox").select("id", { count: "exact", head: true }).eq("user_id", p.user_id),
       admin.from("habito_checks").select("habito_id").eq("user_id", p.user_id).eq("dia", ontem),
-      admin.from("tarefas").select("texto,dia").eq("user_id", p.user_id).eq("feito", false).lte("dia", iso).order("dia").order("ordem"),
+      admin.from("tarefas").select("texto,dia").eq("user_id", p.user_id).eq("feito", false).eq("periodo", "dia").lte("dia", iso).order("dia").order("ordem"),
     ]);
   const bl = (blocos ?? []).filter((b) =>
     b.data ? b.data === iso : !b.dias || b.dias.length === 0 || b.dias.includes(dow)
