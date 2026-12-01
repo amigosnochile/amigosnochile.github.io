@@ -220,34 +220,47 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
 .check-linha{display:flex;align-items:center;gap:10px;min-height:44px}
 .check-linha input{width:22px;height:22px;min-height:0}
 
-.toast:not([hidden]){animation:toastIn 180ms ease-out}
-.toast.saindo{animation:toastOut 160ms ease-in forwards}
+.toast:not([hidden]){animation:toastIn 260ms cubic-bezier(.2,.9,.3,1.2)}
+.toast.saindo{animation:toastOut 200ms ease-in forwards}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:calc(100% - 32px);text-align:center}
 
-/* Animações (sutis: só transform/opacity, nada acima de 300ms) */
-@keyframes entra{from{opacity:0;transform:translateY(var(--dy,6px))}}
-@keyframes sobe{from{transform:translateY(24px)}}
-@keyframes desce{to{transform:translateY(24px)}}
+/* Animações: visíveis mas rápidas, só transform/opacity (e um brilho no item novo) */
+@keyframes entra{from{opacity:0;transform:translateY(var(--dy,16px))}}
+@keyframes sobe{from{transform:translateY(100%)}}
+@keyframes desce{to{transform:translateY(100%)}}
 @keyframes fade{from{opacity:0}}
 @keyframes fadeOut{to{opacity:0}}
-@keyframes pop{from{transform:scale(.9)}}
-@keyframes toastIn{from{opacity:0;transform:translate(-50%,6px)}}
-@keyframes toastOut{to{opacity:0;transform:translate(-50%,0)}}
-#main.troca{animation:entra 200ms cubic-bezier(.2,.7,.3,1)}
-.scrim:not([hidden]){animation:fade 200ms ease-out}
-.scrim:not([hidden]) .sheet{animation:sobe 240ms cubic-bezier(.2,.8,.2,1)}
-.scrim.saindo{animation:fadeOut 180ms ease-in forwards}
-.scrim.saindo .sheet{animation:desce 180ms ease-in forwards}
-.pop{animation:pop 160ms cubic-bezier(.3,1.4,.5,1)}
-.novo{--dy:4px;animation:entra 220ms ease-out}
+@keyframes pop{0%{transform:scale(.6)}55%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes tabpop{0%{transform:scale(.7) translateY(4px)}60%{transform:scale(1.2) translateY(-3px)}100%{transform:none}}
+@keyframes novo{0%{opacity:0;transform:translateY(18px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes brilho{0%{box-shadow:0 0 0 0 var(--c3)}35%{box-shadow:0 0 0 4px var(--c3-soft)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,24px) scale(.92)}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,12px)}}
+#main.troca>*{--dy:18px;animation:entra 360ms cubic-bezier(.2,.8,.2,1) both}
+#main.troca>*:nth-child(2){animation-delay:50ms}
+#main.troca>*:nth-child(3){animation-delay:100ms}
+#main.troca>*:nth-child(4){animation-delay:150ms}
+#main.troca>*:nth-child(5){animation-delay:200ms}
+#main.troca>*:nth-child(n+6){animation-delay:250ms}
+.tab[aria-current="page"] svg{animation:tabpop 380ms cubic-bezier(.3,1.4,.5,1)}
+.scrim:not([hidden]){animation:fade 240ms ease-out}
+.scrim:not([hidden]) .sheet{animation:sobe 340ms cubic-bezier(.2,.9,.25,1)}
+.scrim.saindo{animation:fadeOut 220ms ease-in forwards}
+.scrim.saindo .sheet{animation:desce 220ms ease-in forwards}
+.pop{animation:pop 340ms cubic-bezier(.3,1.4,.5,1)}
+.novo{animation:novo 420ms cubic-bezier(.2,.9,.3,1.1) both, brilho 1100ms ease-out 200ms}
 .prog i,.barra i{transform-origin:left center}
+.festa{position:fixed;left:50%;bottom:30%;z-index:70;pointer-events:none;font-size:26px;will-change:transform,opacity}
 @media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{animation-duration:120ms !important;transition:none !important}
+  *,*::before,*::after{animation-duration:150ms !important;animation-delay:0ms !important;transition:none !important}
   @keyframes entra{from{opacity:0}}
-  @keyframes sobe{from{transform:none}}
-  @keyframes desce{to{transform:none}}
+  @keyframes sobe{from{opacity:0}}
+  @keyframes desce{to{opacity:0}}
   @keyframes pop{from{opacity:.6}}
+  @keyframes tabpop{from{opacity:.6}}
+  @keyframes novo{from{opacity:0}}
   @keyframes toastIn{from{opacity:0}}
+}
 }
 
 /* Login */
@@ -409,6 +422,22 @@ async function funcao(acao, extra = {}) {
 
 // ---------- render ----------
 const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function festa() {
+  if (semMovimento()) return;
+  const emojis = ['🎉', '✨', '💛', '⭐', '🌸', '✨'];
+  for (let i = 0; i < 16; i++) {
+    const e = document.createElement('span');
+    e.className = 'festa'; e.textContent = emojis[i % emojis.length]; e.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(e);
+    const ang = (Math.PI * (i / 15)) + (Math.random() - .5) * .3, dist = 120 + Math.random() * 110;
+    const x = Math.cos(ang) * dist, y = -Math.sin(ang) * dist - 40;
+    e.animate([
+      { transform: 'translate(-50%,0) scale(.4)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${x * .7}px), ${y * .7}px) scale(1.1)`, opacity: 1, offset: .35 },
+      { transform: `translate(calc(-50% + ${x}px), ${y + 60}px) scale(.9) rotate(${(Math.random() - .5) * 60}deg)`, opacity: 0 },
+    ], { duration: 1100 + Math.random() * 300, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => e.remove();
+  }
+}
 const idsNaTela = () => new Set([...document.querySelectorAll('#main [data-id]')].map(e => e.dataset.id));
 function marcarNovos(antes) {
   document.querySelectorAll('#main [data-id]').forEach(e => { if (!antes.has(e.dataset.id)) e.closest('li,.card,.chip')?.classList.add('novo'); });
@@ -427,7 +456,8 @@ function render() {
   const larguras = new Map([...main.querySelectorAll('.prog i[data-k]')].map(i => [i.dataset.k, i.offsetWidth]));
   main.innerHTML = v();
   const chave = `${S.view}|${S.subMetas}|${S.diaTarefas}`;
-  if (S.ultimaChave && S.ultimaChave !== chave) { main.classList.remove('troca'); void main.offsetWidth; main.classList.add('troca'); }
+  if (S.ultimaChave && S.ultimaChave !== chave) { main.classList.remove('troca'); void main.offsetWidth; main.classList.add('troca'); clearTimeout(S.tTroca); S.tTroca = setTimeout(() => { main.classList.remove('troca'); S.tTroca = null; }, 700); }
+  else if (!S.tTroca) main.classList.remove('troca');
   S.ultimaChave = chave;
   if (S.pulso) { main.querySelectorAll(`[data-id="${CSS.escape(S.pulso)}"]`).forEach(el => { if (/^(BUTTON)$/.test(el.tagName) && (el.classList.contains('chk') || el.classList.contains('chip'))) el.classList.add('pop'); }); S.pulso = null; }
   if (!semMovimento()) main.querySelectorAll('.prog i[data-k]').forEach(i => {
@@ -705,6 +735,7 @@ async function terminarLivro(l) {
   const row = { status: 'lido', terminado_em: hojeISO(), pagina_atual: l.paginas || l.pagina_atual };
   Object.assign(l, row); render();
   await db(sb.from('livros').update(row).eq('id', l.id), 'Mais um livro lido! 🎉');
+  festa();
 }
 function formLivro(l = {}) {
   const novo = !l.id;
@@ -944,7 +975,7 @@ function fecharFolha() {
   const el = $('#sheet');
   if (el.hidden || el.classList.contains('saindo')) return;
   el.classList.add('saindo');
-  fechando = setTimeout(() => { el.hidden = true; el.innerHTML = ''; el.classList.remove('saindo'); }, semMovimento() ? 120 : 180);
+  fechando = setTimeout(() => { el.hidden = true; el.innerHTML = ''; el.classList.remove('saindo'); }, semMovimento() ? 150 : 220);
 }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') fecharFolha(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) fecharFolha(); });
@@ -1092,7 +1123,12 @@ function formCaixaRapida() {
 async function toggleCheck(id) {
   const iso = hojeISO(), ja = S.checks.find(c => c.habito_id === id && c.dia === iso);
   if (ja) { S.checks = S.checks.filter(c => c !== ja); render(); await db(sb.from('habito_checks').delete().eq('habito_id', id).eq('dia', iso)); }
-  else { S.checks.push({ habito_id: id, dia: iso }); S.pulso = id; render(); await db(sb.from('habito_checks').insert({ habito_id: id, dia: iso })); toast('Feito! ✓'); }
+  else {
+    S.checks.push({ habito_id: id, dia: iso }); S.pulso = id; render();
+    await db(sb.from('habito_checks').insert({ habito_id: id, dia: iso }));
+    const ativos = S.habitos.filter(h => h.ativo), feitosHoje = new Set(S.checks.filter(c => c.dia === iso).map(c => c.habito_id));
+    if (ativos.length > 1 && ativos.every(h => feitosHoje.has(h.id))) { toast('Todos os hábitos de hoje! 🎉'); festa(); } else toast('Feito! ✓');
+  }
 }
 async function togglePasso(id) {
   const p = S.passos.find(x => x.id === id); if (!p) return;
@@ -1101,6 +1137,7 @@ async function togglePasso(id) {
   if (p.feito) {
     const resto = S.passos.filter(x => x.meta_id === p.meta_id && !x.feito).length;
     toast(resto ? 'Mandou bem! Um passo a menos.' : 'Todos os passos feitos! 🎉');
+    if (!resto) festa();
   }
 }
 
@@ -1183,11 +1220,18 @@ document.addEventListener('click', async e => {
       case 'editar-habito': formHabito(S.habitos.find(h => h.id === id)); break;
       case 'check': await toggleCheck(id); break;
       case 'tarefa': {
-        const tf = S.tarefas.find(x => x.id === id); if (!tf) break;
+        const tf = S.tarefas.find(x => x.id === id); if (!tf || S.animandoTarefa) break;
         tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null;
-        if (tf.feito && !semMovimento()) { t.classList.add('on', 'pop'); t.textContent = '✓'; t.closest('li')?.classList.add('feito'); await new Promise(r => setTimeout(r, 260)); }
+        if (tf.feito && !semMovimento()) {
+          S.animandoTarefa = true;
+          t.classList.add('on', 'pop'); t.textContent = '✓'; t.closest('li')?.classList.add('feito');
+          await new Promise(r => setTimeout(r, 360));
+          S.animandoTarefa = false;
+        }
         render();
-        await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), tf.feito ? 'Feito! ✓' : null);
+        const fimDoDia = tf.feito && !atrasadas().length && tarefasDoDia(hojeISO()).length && tarefasDoDia(hojeISO()).every(x => x.feito);
+        await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), fimDoDia ? 'Todas as tarefas de hoje feitas! 🎉' : tf.feito ? 'Feito! ✓' : null);
+        if (fimDoDia) festa();
         break;
       }
       case 'apagar-tarefa': S.tarefas = S.tarefas.filter(x => x.id !== id); render(); await db(sb.from('tarefas').delete().eq('id', id), 'Apagado'); break;
