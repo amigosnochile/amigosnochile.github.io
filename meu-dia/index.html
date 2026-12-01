@@ -116,6 +116,10 @@ main{padding:18px 0 calc(110px + env(safe-area-inset-bottom))}
 .chip input[type=date]{border:0;padding:0;min-height:0;width:auto;background:transparent;color:inherit;font-weight:600}
 details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .seg3{grid-template-columns:repeat(4,1fr)}
+.seg-t{display:flex;gap:6px;flex-wrap:wrap}
+.seg-t .chip{padding:0 12px;position:relative}
+.seg-t label.chip input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.passos .mover{min-height:36px;padding:0 6px;font-size:1.05rem;color:var(--muted)}
 .seg3 .chip{padding:0 6px;font-size:.9rem}
 .palavra{width:100%;text-align:left;border-left:5px solid var(--c4)}
 .palavra .quem{font-family:var(--f-display);font-weight:600;font-size:1.1rem}
@@ -581,64 +585,104 @@ function vMakes() {
     ${feitas.length ? `<section class="sec feitas"><div class="sec-h"><h2>Já feitas</h2><span class="muted small">${feitas.length} este ano</span></div><div class="lista">${feitas.map(linha).join('')}</div></section>` : ''}`;
 }
 
-// ---------- tarefas do dia ----------
+// ---------- tarefas ----------
+// periodo 'dia' = da data em t.dia (atrasa se passar); 'semana'/'mes' = listas próprias, sem atraso
 const ordenarT = (a, b) => a.dia.localeCompare(b.dia) || a.ordem - b.ordem || a.criado_em.localeCompare(b.criado_em);
-const tarefasDoDia = iso => S.tarefas.filter(t => t.dia === iso).sort(ordenarT);
-const atrasadas = () => S.tarefas.filter(t => !t.feito && t.dia < hojeISO()).sort(ordenarT);
+const ehDia = t => (t.periodo || 'dia') === 'dia';
+const tarefasDoDia = iso => S.tarefas.filter(t => ehDia(t) && t.dia === iso).sort(ordenarT);
+const tarefasDoPeriodo = p => S.tarefas.filter(t => t.periodo === p).sort(ordenarT);
+const atrasadas = () => S.tarefas.filter(t => ehDia(t) && !t.feito && t.dia < hojeISO()).sort(ordenarT);
 const rotAtraso = d => d === maisDias(hojeISO(), -1) ? 'de ontem' : 'desde ' + dataBonita(d, { weekday: 'short', day: 'numeric' }).replace('.', '');
+const inicioSemana = () => { const d = dataDeISO(hojeISO()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDe(d); };
+const NOME_PER = { semana: 'Esta semana', mes: 'Este mês' };
 function itemTarefa(t, extra = '', apagar = true) {
   return `<li class="${t.feito ? 'feito' : ''}">
     <button class="chk ${t.feito ? 'on' : ''}" data-acao="tarefa" data-id="${t.id}" aria-label="${t.feito ? 'Desmarcar' : 'Marcar'}: ${esc(t.texto)}">${t.feito ? '✓' : ''}</button>
     <span>${esc(t.texto)}${extra ? ` <small class="atraso">${extra}</small>` : ''}</span>
+    ${apagar && !t.feito ? `<button class="btn ghost mover" data-acao="mover-tarefa" data-id="${t.id}" aria-label="Mover ${esc(t.texto)}">↪</button>` : ''}
     ${apagar ? `<button class="btn ghost" style="min-height:36px;padding:0 8px" data-acao="apagar-tarefa" data-id="${t.id}" aria-label="Apagar ${esc(t.texto)}">✕</button>` : ''}</li>`;
 }
 function blocoTarefasHoje() {
   const hoje = hojeISO(), lista = tarefasDoDia(hoje), atr = atrasadas();
   const abertas = lista.filter(t => !t.feito), feitas = lista.length - abertas.length;
   const total = lista.length + atr.length;
+  const nSem = tarefasDoPeriodo('semana').filter(t => !t.feito).length, nMes = tarefasDoPeriodo('mes').filter(t => !t.feito).length;
   return `<section class="sec">
     <div class="sec-h"><h2>Tarefas de hoje</h2>${total ? `<span class="muted small">${feitas} de ${total}</span>` : ''}</div>
     ${atr.length || abertas.length ? `<ul class="passos card" style="padding:4px 12px">${atr.map(t => itemTarefa(t, rotAtraso(t.dia), false)).join('')}${abertas.map(t => itemTarefa(t, '', false)).join('')}</ul>`
       : `<p class="vazio">${lista.length ? 'Tudo feito hoje! 🎉' : 'Nenhuma tarefa pra hoje.'}</p>`}
-    <button class="btn ghost" style="padding:0;margin-top:4px" data-acao="ir" data-v="tarefas">${lista.length ? 'Abrir a lista' : 'Montar a lista'} →</button>
+    <div class="habs" style="margin-top:8px">
+      <button class="chip" data-acao="ir-tarefas" data-d="${hoje}">${lista.length ? 'Abrir a lista' : 'Montar a lista'} →</button>
+      ${nSem ? `<button class="chip" data-acao="ir-tarefas" data-d="semana">📋 Semana · ${nSem}</button>` : ''}
+      ${nMes ? `<button class="chip" data-acao="ir-tarefas" data-d="mes">🗓 Mês · ${nMes}</button>` : ''}
+    </div>
   </section>`;
 }
 function vTarefas() {
-  const hoje = hojeISO(), amanha = maisDias(hoje, 1), dia = S.diaTarefas || hoje, ehHoje = dia === hoje;
-  const lista = tarefasDoDia(dia), abertas = lista.filter(t => !t.feito);
+  const hoje = hojeISO(), amanha = maisDias(hoje, 1), sel = S.diaTarefas || hoje;
+  const per = sel === 'semana' || sel === 'mes' ? sel : null, ehHoje = sel === hoje;
+  const lista = per ? tarefasDoPeriodo(per) : tarefasDoDia(sel);
+  const abertas = lista.filter(t => !t.feito);
   const atr = ehHoje ? atrasadas() : [];
-  const resolvidasHoje = ehHoje ? S.tarefas.filter(t => t.feito && t.dia < hoje && t.feito_em && isoDe(new Date(t.feito_em)) === hoje) : [];
-  const feitas = [...lista.filter(t => t.feito), ...resolvidasHoje];
-  const nomeDia = ehHoje ? 'Hoje' : dia === amanha ? 'Amanhã' : dataBonita(dia, { weekday: 'long', day: 'numeric', month: 'short' });
+  const desde = per === 'semana' ? inicioSemana() : per === 'mes' ? hoje.slice(0, 8) + '01' : null;
+  const feitoNoPeriodo = t => t.feito_em && isoDe(new Date(t.feito_em)) >= desde;
+  const resolvidasHoje = ehHoje ? S.tarefas.filter(t => ehDia(t) && t.feito && t.dia < hoje && t.feito_em && isoDe(new Date(t.feito_em)) === hoje) : [];
+  const feitas = per ? lista.filter(t => t.feito && feitoNoPeriodo(t)) : [...lista.filter(t => t.feito), ...resolvidasHoje];
+  const nomeSel = per ? NOME_PER[per] : ehHoje ? 'Hoje' : sel === amanha ? 'Amanhã' : dataBonita(sel, { weekday: 'long', day: 'numeric', month: 'short' });
+  const alvoTxt = per === 'semana' ? 'esta semana' : per === 'mes' ? 'este mês' : ehHoje || sel === amanha ? nomeSel.toLowerCase() : nomeSel;
+  const chip = (v, t) => `<button class="chip ${sel === v ? 'sel' : ''}" data-acao="dia-tarefas" data-d="${v}" aria-pressed="${sel === v}">${t}</button>`;
+  const contagem = per ? `${feitas.length} feitas · ${abertas.length} faltam` : `${lista.filter(t => t.feito).length} de ${lista.length} feitas`;
   return `<div class="sec-h"><h2>Tarefas</h2></div>
-  <div class="seg" role="group" aria-label="Escolher o dia">
-    <button class="chip ${ehHoje ? 'sel' : ''}" data-acao="dia-tarefas" data-d="${hoje}" aria-pressed="${ehHoje}">Hoje</button>
-    <button class="chip ${dia === amanha ? 'sel' : ''}" data-acao="dia-tarefas" data-d="${amanha}" aria-pressed="${dia === amanha}">Amanhã</button>
-    <label class="chip ${!ehHoje && dia !== amanha ? 'sel' : ''}">📅 <input type="date" data-acao="dia-tarefas-data" value="${dia}" aria-label="Outro dia"></label>
+  <div class="seg-t" role="group" aria-label="Escolher a lista">
+    ${chip(hoje, 'Hoje')}${chip(amanha, 'Amanhã')}${chip('semana', 'Semana')}${chip('mes', 'Mês')}
+    <label class="chip ${!per && !ehHoje && sel !== amanha ? 'sel' : ''}" title="Outro dia">📅<input type="date" data-acao="dia-tarefas-data" value="${per ? hoje : sel}" aria-label="Outro dia"></label>
   </div>
+  ${per ? `<p class="muted small" style="margin-top:10px">Coisas pra fazer ${per === 'semana' ? 'nesta semana' : 'neste mês'}, sem dia certo. Não ficam atrasadas. Quando for fazer, toque em ↪ e mande pra hoje.</p>` : ''}
   ${atr.length ? `<p class="pend-tit" style="margin-top:18px">Ficou de antes</p><ul class="passos card" style="padding:4px 12px">${atr.map(t => itemTarefa(t, rotAtraso(t.dia))).join('')}</ul>` : ''}
-  <h3 class="dia-h">${nomeDia}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${lista.filter(t => t.feito).length} de ${lista.length} feitas</span>` : ''}</h3>
+  <h3 class="dia-h">${nomeSel}${lista.length ? ` <span class="muted small" style="font-family:var(--f-body);font-weight:500">· ${contagem}</span>` : ''}</h3>
   ${abertas.length ? `<ul class="passos card" style="padding:4px 12px">${abertas.map(t => itemTarefa(t)).join('')}</ul>`
-    : `<p class="vazio">${lista.length ? 'Tudo feito! 🎉' : 'Lista vazia. Escreva abaixo ou toque numa rotina.'}</p>`}
-  ${S.rotinas.length ? `<div class="habs" style="margin-top:12px">${S.rotinas.map(r => `<button class="chip" data-acao="usar-rotina" data-id="${r.id}">+ ${esc(r.nome)}</button>`).join('')}</div>` : ''}
+    : `<p class="vazio">${lista.length ? 'Tudo feito! 🎉' : per ? 'Nada aqui ainda.' : 'Lista vazia. Escreva abaixo ou toque numa rotina.'}</p>`}
+  ${S.rotinas.length && !per ? `<div class="habs" style="margin-top:12px">${S.rotinas.map(r => `<button class="chip" data-acao="usar-rotina" data-id="${r.id}">+ ${esc(r.nome)}</button>`).join('')}</div>` : ''}
   <form class="card" data-form="tarefas" style="margin-top:12px">
-    <label for="t-novas" style="font-weight:600;font-size:.9rem;display:block;margin-bottom:6px">Adicionar em ${ehHoje || dia === amanha ? nomeDia.toLowerCase() : nomeDia}</label>
+    <label for="t-novas" style="font-weight:600;font-size:.9rem;display:block;margin-bottom:6px">Adicionar em ${alvoTxt}</label>
     <textarea id="t-novas" name="t" rows="4" placeholder="Um item por linha" required></textarea>
     <button class="btn pri" style="margin-top:8px;width:100%">Adicionar</button>
   </form>
   ${feitas.length ? `<details class="sec"><summary class="muted">Feitas (${feitas.length})</summary><ul class="passos">${feitas.map(t => itemTarefa(t)).join('')}</ul></details>` : ''}
-  <section class="sec"><div class="sec-h"><h2>Rotinas salvas</h2><button class="btn ghost" data-acao="nova-rotina">+ Rotina</button></div>
+  ${per ? '' : `<section class="sec"><div class="sec-h"><h2>Rotinas salvas</h2><button class="btn ghost" data-acao="nova-rotina">+ Rotina</button></div>
     ${S.rotinas.length ? `<div class="lista">${S.rotinas.map(r => `<button class="card clic" style="text-align:left" data-acao="editar-rotina" data-id="${r.id}"><b>${esc(r.nome)}</b><br><span class="muted small">${r.itens.map(esc).join(' · ')}</span></button>`).join('')}</div>`
       : '<p class="vazio">Salve listas que se repetem, como a rotina da manhã. Depois é um toque pra colocar no dia.</p>'}
-  </section>`;
+  </section>`}`;
 }
-async function addTarefas(dia, textos, msg) {
-  const base = Math.max(-1, ...S.tarefas.filter(t => t.dia === dia).map(t => t.ordem)) + 1;
-  const rows = textos.map((texto, i) => ({ texto, dia, ordem: base + i }));
+// alvo = data ISO, 'semana' ou 'mes'
+const destino = alvo => alvo === 'semana' || alvo === 'mes' ? { periodo: alvo, dia: hojeISO() } : { periodo: 'dia', dia: alvo };
+async function addTarefas(alvo, textos, msg) {
+  const d = destino(alvo);
+  const mesma = d.periodo === 'dia' ? tarefasDoDia(d.dia) : tarefasDoPeriodo(d.periodo);
+  const base = Math.max(-1, ...mesma.map(t => t.ordem)) + 1;
+  const rows = textos.map((texto, i) => ({ texto, ...d, ordem: base + i }));
   if (!rows.length) return;
   const antes = idsNaTela();
   await db(sb.from('tarefas').insert(rows), msg || (rows.length > 1 ? `${rows.length} itens adicionados` : 'Adicionado'));
   await carregar(); marcarNovos(antes);
+}
+function formMover(t) {
+  const hoje = hojeISO(), amanha = maisDias(hoje, 1);
+  const atual = !ehDia(t) ? t.periodo : t.dia === hoje ? hoje : t.dia === amanha ? amanha : 'data';
+  abrirFolha({
+    titulo: 'Mover tarefa',
+    textoSalvar: 'Mover',
+    campos: [
+      { html: `<p style="margin-bottom:12px"><b>${esc(t.texto)}</b></p>` },
+      { nome: 'para', rotulo: 'Para', tipo: 'select', valor: atual, opcoes: [{ v: hoje, t: 'Hoje' }, { v: amanha, t: 'Amanhã' }, { v: 'semana', t: 'Esta semana' }, { v: 'mes', t: 'Este mês' }, { v: 'data', t: 'Outro dia…' }] },
+      { nome: 'data', rotulo: 'Qual dia', tipo: 'date', valor: t.dia > amanha ? t.dia : maisDias(hoje, 2), se: ['para', 'data'] },
+    ],
+    salvar: async v => {
+      const d = destino(v.para === 'data' ? v.data : v.para);
+      const nomes = { semana: 'esta semana', mes: 'este mês' };
+      await db(sb.from('tarefas').update(d).eq('id', t.id), `Movida pra ${d.periodo !== 'dia' ? nomes[d.periodo] : d.dia === hoje ? 'hoje' : d.dia === amanha ? 'amanhã' : dataBonita(d.dia, { day: 'numeric', month: 'short' })}`);
+    },
+  });
 }
 function formRotina(r = {}) {
   const novo = !r.id;
@@ -1229,13 +1273,18 @@ document.addEventListener('click', async e => {
           S.animandoTarefa = false;
         }
         render();
-        const fimDoDia = tf.feito && !atrasadas().length && tarefasDoDia(hojeISO()).length && tarefasDoDia(hojeISO()).every(x => x.feito);
-        await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), fimDoDia ? 'Todas as tarefas de hoje feitas! 🎉' : tf.feito ? 'Feito! ✓' : null);
-        if (fimDoDia) festa();
+        const per = ehDia(tf) ? null : tf.periodo;
+        const fimDoDia = tf.feito && !per && !atrasadas().length && tarefasDoDia(hojeISO()).length && tarefasDoDia(hojeISO()).every(x => x.feito);
+        const fimPer = tf.feito && per && tarefasDoPeriodo(per).every(x => x.feito);
+        const msg = fimDoDia ? 'Todas as tarefas de hoje feitas! 🎉' : fimPer ? `Lista ${per === 'semana' ? 'da semana' : 'do mês'} completa! 🎉` : tf.feito ? 'Feito! ✓' : null;
+        await db(sb.from('tarefas').update({ feito: tf.feito, feito_em: tf.feito_em }).eq('id', id), msg);
+        if (fimDoDia || fimPer) festa();
         break;
       }
       case 'apagar-tarefa': S.tarefas = S.tarefas.filter(x => x.id !== id); render(); await db(sb.from('tarefas').delete().eq('id', id), 'Apagado'); break;
       case 'dia-tarefas': S.diaTarefas = t.dataset.d; render(); break;
+      case 'ir-tarefas': S.diaTarefas = t.dataset.d; S.view = 'tarefas'; render(); scrollTo(0, 0); break;
+      case 'mover-tarefa': formMover(S.tarefas.find(x => x.id === id)); break;
       case 'usar-rotina': {
         const r = S.rotinas.find(x => x.id === id), dia = S.diaTarefas || hojeISO();
         const ja = new Set(tarefasDoDia(dia).filter(x => !x.feito).map(x => x.texto.toLowerCase()));
