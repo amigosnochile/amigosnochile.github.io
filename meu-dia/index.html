@@ -426,7 +426,31 @@ async function funcao(acao, extra = {}) {
 
 // ---------- render ----------
 const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---------- sons (gerados na hora, sem arquivos) ----------
+let audioCtx;
+const somLigado = () => { try { return localStorage.getItem('som') !== 'off'; } catch (_) { return true; } };
+function som(tipo) {
+  if (!somLigado()) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime + .01;
+    const notas = tipo === 'festa' ? [[523, 0], [659, .09], [784, .18], [1047, .27], [1319, .38]] : [[880, 0], [1319, .07]];
+    const vol = tipo === 'festa' ? .1 : .13;
+    notas.forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + d);
+      g.gain.linearRampToValueAtTime(vol, t0 + d + .012);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + d + (tipo === 'festa' ? .5 : .28));
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + d); o.stop(t0 + d + .55);
+    });
+  } catch (_) {}
+}
+
 function festa() {
+  som('festa');
   if (semMovimento()) return;
   const emojis = ['🎉', '✨', '💛', '⭐', '🌸', '✨'];
   for (let i = 0; i < 16; i++) {
@@ -967,6 +991,11 @@ function vConfig() {
       : '<p class="aviso">Falta colocar o “googleClientId” no config.js (veja o LEIA-ME).</p>'}
   </div></section>
 
+  <section class="sec"><div class="sec-h"><h2>Som</h2></div><div class="card">
+    <label class="check-linha"><input type="checkbox" data-acao="som" ${somLigado() ? 'checked' : ''}> Tocar um som ao marcar e ao comemorar</label>
+    <p class="muted small">No iPhone, o som só toca com o botão lateral fora do silencioso.</p>
+  </div></section>
+
   <section class="sec"><div class="sec-h"><h2>Aparência</h2></div><div class="card"><div class="duo">
     <select aria-label="Tema" data-acao="tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select>
     <button class="btn bad" data-acao="sair">Sair</button></div></div></section>`;
@@ -1168,7 +1197,7 @@ async function toggleCheck(id) {
   const iso = hojeISO(), ja = S.checks.find(c => c.habito_id === id && c.dia === iso);
   if (ja) { S.checks = S.checks.filter(c => c !== ja); render(); await db(sb.from('habito_checks').delete().eq('habito_id', id).eq('dia', iso)); }
   else {
-    S.checks.push({ habito_id: id, dia: iso }); S.pulso = id; render();
+    S.checks.push({ habito_id: id, dia: iso }); S.pulso = id; som('check'); render();
     await db(sb.from('habito_checks').insert({ habito_id: id, dia: iso }));
     const ativos = S.habitos.filter(h => h.ativo), feitosHoje = new Set(S.checks.filter(c => c.dia === iso).map(c => c.habito_id));
     if (ativos.length > 1 && ativos.every(h => feitosHoje.has(h.id))) { toast('Todos os hábitos de hoje! 🎉'); festa(); } else toast('Feito! ✓');
@@ -1176,7 +1205,7 @@ async function toggleCheck(id) {
 }
 async function togglePasso(id) {
   const p = S.passos.find(x => x.id === id); if (!p) return;
-  p.feito = !p.feito; if (p.feito) S.pulso = id; render();
+  p.feito = !p.feito; if (p.feito) { S.pulso = id; som('check'); } render();
   await db(sb.from('passos').update({ feito: p.feito, feito_em: p.feito ? new Date().toISOString() : null }).eq('id', id));
   if (p.feito) {
     const resto = S.passos.filter(x => x.meta_id === p.meta_id && !x.feito).length;
@@ -1266,6 +1295,7 @@ document.addEventListener('click', async e => {
       case 'tarefa': {
         const tf = S.tarefas.find(x => x.id === id); if (!tf || S.animandoTarefa) break;
         tf.feito = !tf.feito; tf.feito_em = tf.feito ? new Date().toISOString() : null;
+        if (tf.feito) som('check');
         if (tf.feito && !semMovimento()) {
           S.animandoTarefa = true;
           t.classList.add('on', 'pop'); t.textContent = '✓'; t.closest('li')?.classList.add('feito');
@@ -1305,7 +1335,7 @@ document.addEventListener('click', async e => {
       case 'dia-leitura': {
         const d = t.dataset.d, ja = S.leituraDias.find(x => x.dia === d);
         if (ja) { S.leituraDias = S.leituraDias.filter(x => x !== ja); render(); await db(sb.from('leitura_dias').delete().eq('dia', d)); }
-        else { await marcarLeitura(d); render(); toast('Dia marcado 📖'); }
+        else { som('check'); await marcarLeitura(d); render(); toast('Dia marcado 📖'); }
         break;
       }
       case 'meta-livros':
@@ -1321,7 +1351,7 @@ document.addEventListener('click', async e => {
       }
       case 'check-pend': {
         const dia = maisDias(hojeISO(), -1);
-        S.checks.push({ habito_id: id, dia }); render();
+        S.checks.push({ habito_id: id, dia }); som('check'); render();
         await db(sb.from('habito_checks').upsert({ habito_id: id, dia }, { onConflict: 'habito_id,dia', ignoreDuplicates: true }), 'Pendência resolvida ✓');
         break;
       }
@@ -1345,6 +1375,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.acao === 'dia-tarefas-data' && e.target.value) { S.diaTarefas = e.target.value; render(); return; }
+  if (e.target.dataset.acao === 'som') { try { localStorage.setItem('som', e.target.checked ? 'on' : 'off'); } catch (_) {} if (e.target.checked) som('check'); return; }
   if (e.target.dataset.acao === 'tema') { const v = e.target.value; try { v ? localStorage.setItem('tema', v) : localStorage.removeItem('tema'); } catch (_) {} aplicarTema(); }
 });
 document.addEventListener('submit', async e => {
