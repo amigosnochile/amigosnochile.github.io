@@ -284,7 +284,16 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
     <div class="campo"><label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required></div>
     <p id="l-erro" class="small" style="color:var(--bad);margin-bottom:10px" hidden></p>
     <button class="btn pri" style="width:100%">Entrar</button>
-    <button type="button" class="btn ghost" style="width:100%;margin-top:8px" id="b-criar">Recebi um convite: criar conta</button>
+    <button type="button" class="btn ghost" style="width:100%;margin-top:8px" id="b-esqueci">Esqueci minha senha</button>
+    <button type="button" class="btn ghost" style="width:100%" id="b-criar">Recebi um convite: criar conta</button>
+  </form>
+  <form class="card" id="form-nova-senha" hidden>
+    <h1>Senha nova</h1>
+    <p class="muted" style="margin-bottom:16px">Escolha uma senha nova para entrar no Meu Dia.</p>
+    <div class="campo"><label for="n-senha">Senha nova</label><input id="n-senha" type="password" autocomplete="new-password" minlength="8" required><span class="dica muted small">Pelo menos 8 caracteres.</span></div>
+    <div class="campo"><label for="n-senha2">Repita a senha</label><input id="n-senha2" type="password" autocomplete="new-password" minlength="8" required></div>
+    <p id="n-erro" class="small" style="color:var(--bad);margin-bottom:10px" hidden></p>
+    <button class="btn pri" style="width:100%">Salvar senha e entrar</button>
   </form>
   <form class="card" id="form-cadastro" hidden>
     <h1>Criar conta</h1>
@@ -1424,7 +1433,9 @@ function aplicarTema() { let v = ''; try { v = localStorage.getItem('tema') || '
 async function iniciar() {
   aplicarTema();
   if (!C.supabaseUrl || !C.supabaseKey) { document.body.innerHTML = '<p style="padding:24px">Falta preencher o config.js (veja o LEIA-ME).</p>'; return; }
+  const recuperando = /type=recovery/.test(location.hash);
   const { data: { session } } = await sb.auth.getSession();
+  if (recuperando && session) { mostrarNovaSenha(); return; }
   if (!session) { $('#tela-login').hidden = false; return; }
   S.user = session.user;
   $('#app').hidden = false;
@@ -1442,6 +1453,30 @@ $('#form-login').onsubmit = async e => {
   const { error } = await sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-senha').value });
   if (error) { const p = $('#l-erro'); p.textContent = 'E-mail ou senha errados.'; p.hidden = false; return; }
   location.reload();
+};
+$('#b-esqueci').onclick = async () => {
+  const email = $('#l-email').value.trim(), p = $('#l-erro');
+  if (!email) { p.textContent = 'Escreva seu e-mail acima e toque de novo em “Esqueci minha senha”.'; p.hidden = false; $('#l-email').focus(); return; }
+  const b = $('#b-esqueci'); b.disabled = true; b.textContent = 'Enviando…';
+  const { error } = await sb.functions.invoke('meu-dia', { body: { acao: 'recuperar', email } });
+  b.disabled = false; b.textContent = 'Esqueci minha senha';
+  if (error) { let m = 'Não consegui enviar o e-mail agora.'; try { m = (await error.context.json()).erro || m; } catch (_) {} p.textContent = m; p.hidden = false; return; }
+  p.style.color = 'var(--ok)'; p.textContent = `Se ${email} estiver cadastrado, chegou um e-mail com o link para criar uma senha nova (veja também o spam).`; p.hidden = false;
+};
+// Volta do link do e-mail: o Supabase entra com uma sessão de recuperação e pede a senha nova
+sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') mostrarNovaSenha(); });
+function mostrarNovaSenha() {
+  $('#app').hidden = true; $('#tela-login').hidden = false;
+  $('#form-login').hidden = true; $('#form-cadastro').hidden = true; $('#form-nova-senha').hidden = false;
+  $('#n-senha').focus();
+}
+$('#form-nova-senha').onsubmit = async e => {
+  e.preventDefault();
+  const p = $('#n-erro'), s1 = $('#n-senha').value, s2 = $('#n-senha2').value;
+  if (s1 !== s2) { p.textContent = 'As duas senhas estão diferentes.'; p.hidden = false; return; }
+  const { error } = await sb.auth.updateUser({ password: s1 });
+  if (error) { p.textContent = 'Não consegui salvar. O link pode ter vencido: peça outro em “Esqueci minha senha”.'; p.hidden = false; return; }
+  history.replaceState(null, '', location.pathname); location.reload();
 };
 $('#b-criar').onclick = () => { $('#form-login').hidden = true; $('#form-cadastro').hidden = false; $('#c-nome').focus(); };
 $('#b-voltar').onclick = () => { $('#form-cadastro').hidden = true; $('#form-login').hidden = false; };

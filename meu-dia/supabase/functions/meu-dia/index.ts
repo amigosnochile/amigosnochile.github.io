@@ -315,6 +315,29 @@ Deno.serve(async (req) => {
     return json({ ok: true, perfis: perfis?.length ?? 0 });
   }
 
+  // Esqueci minha senha: gera o link de recuperação e manda pelo Resend
+  if (body.acao === "recuperar") {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const destino = "https://amigosnochile.github.io/meu-dia/";
+    const { data: link, error } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: destino } });
+    if (error || !link?.properties?.action_link) return json({ ok: true }); // não revela se o e-mail existe
+    if (!env("RESEND_API_KEY")) return json({ erro: "Envio de e-mail não configurado." }, 500);
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env("EMAIL_DE") || "Meu Dia <onboarding@resend.dev>",
+        to: [email], subject: "Criar uma senha nova no Meu Dia",
+        html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;font-size:15px;line-height:1.5;color:#222">
+<p>Oi! Alguém pediu para criar uma senha nova no Meu Dia com este e-mail.</p>
+<p><a href="${link.properties.action_link}" style="display:inline-block;background:#2B2925;color:#F7F5F0;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600">Criar senha nova</a></p>
+<p style="color:#777;font-size:13px">O link vale por 1 hora. Se não foi você, é só ignorar este e-mail.</p></div>`,
+      }),
+    });
+    if (!r.ok) { console.error("resend recuperar", await r.text()); return json({ erro: "Não consegui enviar o e-mail agora." }, 502); }
+    return json({ ok: true });
+  }
+
   // Cadastro com código de convite (sem login)
   if (body.acao === "cadastrar") {
     const codigo = String(body.codigo ?? "").trim().toLowerCase();
